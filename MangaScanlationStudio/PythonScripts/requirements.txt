@@ -1,0 +1,66 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# PythonScripts — dipendenze per il pipeline OCR / Cleaning / Typesetting
+#
+# Script che usano questo file:
+#   - clean_image.py         → inpainting LaMa per rimuovere testo dai panel
+#   - typesetter.py          → rendering testo tradotto sui panel puliti
+#   - ocr_yolo_text.py       → YOLO detection + EasyOCR per rilevare il testo
+#   - detect_watermarks_batch.py → template matching per rilevare watermark
+#
+# ── INSTALLAZIONE ─────────────────────────────────────────────────────────────
+#
+# PASSO 1 — PyTorch (OBBLIGATORIO, va installato PRIMA degli altri)
+#
+#   Con GPU NVIDIA (CUDA 12.1) — consigliato per prestazioni:
+#     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#
+#   Con GPU NVIDIA (CUDA 11.8):
+#     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+#
+#   Solo CPU (più lento ma funziona su qualsiasi macchina):
+#     pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#
+# PASSO 2 — tutte le altre dipendenze:
+#     pip install -r requirements.txt
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+# ── Visione Artificiale ───────────────────────────────────────────────────────
+
+# OpenCV: lettura/scrittura immagini, operazioni morfologiche (maschera LaMa),
+#         template matching (watermark), resize, colorspace conversion.
+#         Usato da: clean_image.py, ocr_yolo_text.py, detect_watermarks_batch.py
+opencv-python>=4.8.0
+
+# NumPy: array manipulation per maschere, crop, operazioni pixel.
+#        Usato da: clean_image.py, ocr_yolo_text.py, detect_watermarks_batch.py
+numpy>=1.24.0
+
+# Pillow: apertura/salvataggio immagini in alta qualità, rendering testo,
+#         modalità RGBA per compositing con trasparenza.
+#         Usato da: clean_image.py, typesetter.py, detect_watermarks_batch.py
+Pillow>=10.0.0
+
+
+# ── Inpainting (rimozione testo dai panel) ────────────────────────────────────
+
+# LaMa (Large Mask inpainting): il modello AI che "cancella" il testo originale
+# ricostruendo lo sfondo sottostante (screentone, sfondi, ecc.).
+# Richiede PyTorch — installalo prima con il comando del PASSO 1.
+# Usato da: clean_image.py
+simple-lama-inpainting>=0.1.1
+
+
+# ── OCR + YOLO Text Detection ─────────────────────────────────────────────────
+
+# EasyOCR: riconosce il testo dentro i bounding box trovati da YOLO.
+# Supporta GPU tramite PyTorch. Prima esecuzione scarica i modelli (~500MB).
+# Usato da: ocr_yolo_text.py
+easyocr>=1.7.0
+
+# Ultralytics YOLO: rileva i balloon di testo nei panel manga.
+# Il modello custom è il file comic-text-segmenter.pt nella stessa cartella.
+# Richiede PyTorch — installalo prima con il comando del PASSO 1.
+# Usato da: ocr_yolo_text.py
+ultralytics>=8.1.0

@@ -1,0 +1,67 @@
+{
+    "Serilog": {
+        "Using": [ "Serilog.Sinks.Console", "Serilog.Sinks.File", "Serilog.Sinks.Async" ],
+        "MinimumLevel": {
+            "Default": "Information",
+            "Override": {
+                "Microsoft.AspNetCore": "Error",
+                "Microsoft.EntityFrameworkCore": "Error"
+            }
+        },
+        "WriteTo": [
+            {
+                "Name": "Console"
+            },
+            {
+                "Name": "Async",
+                "Args": {
+                    "configure": [
+                        {
+                            "Name": "File",
+                            "Args": {
+                                "path": "Logs/.log",
+                                "rollingInterval": "Day",
+                                "rollOnFileSizeLimit": true,
+                                "fileSizeLimitBytes": 10485760
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "ConnectionStrings": {
+        "DefaultConnection": "Server=localhost,1433;Database=MangaScanlation;User Id=sa;Password=YOUR_SA_PASSWORD;TrustServerCertificate=True;MultipleActiveResultSets=true"
+    },
+    "Jwt": {
+        "Key": "your-super-secret-jwt-key-minimum-32-characters-long",
+        "Issuer": "https://tuodominio.com",
+        "Audience": "https://tuodominio.com",
+        "AccessTokenExpirationMinutes": "30"
+    },
+    "Smtp": {
+        "Host": "smtp.gmail.com",
+        "Port": 587,
+        "User": "tua-email@gmail.com",
+        "Pass": "your-gmail-app-password",
+        "From": "tua-email@gmail.com"
+    },
+    "Frontend": {
+        "AllowedOrigins": [
+            "http://localhost:3000",
+            "http://192.168.1.XXX:3000"
+        ]
+    },
+    "DeepL": {
+        "ApiKey": "your-deepl-api-key-here"
+    },
+    "MangaDex": {
+        "BaseUrl": "https://api.mangadex.org"
+    },
+    "Storage": {
+        "BasePath": "wwwroot/uploads"
+    },
+    "MangaFireService": {
+        "BaseUrl": "http://localhost:8002"
+    }
+}

@@ -1,0 +1,32 @@
+# ─── Secrets — MAI committare su Git ─────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# Configurazione development con credenziali reali
+MangaScanlationStudio/MangaScanlationStudio/appsettings.Development.json
+
+# API keys Python script
+MangaScanlationStudio/PythonScripts/api_keys.json
+
+# ─── Docker ───────────────────────────────────────────────────────────────────
+.dockerignore
+
+# ─── Build artifacts frontend ─────────────────────────────────────────────────
+manga-scan-frontend/.next/
+manga-scan-frontend/node_modules/
+manga-scan-frontend/out/
+
+# ─── Modelli AI (file pesanti, non vanno in repo) ─────────────────────────────
+*.pt
+*.pth
+*.onnx
+*.pkl
+
+# ─── Log ──────────────────────────────────────────────────────────────────────
+Logs/
+*.log
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

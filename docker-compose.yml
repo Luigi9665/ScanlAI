@@ -1,0 +1,169 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Manga Scanlation Studio — Docker Compose (sviluppo locale + produzione)
+#
+# PRIMA DI AVVIARE:
+#   1. cp .env.example .env
+#   2. Modifica .env con i tuoi valori
+#   3. docker compose up --build
+#
+# In produzione, cambia NEXT_PUBLIC_API_URL con il tuo dominio reale.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ─── SQL Server ─────────────────────────────────────────────────────────────
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: manga_sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports:
+      - "1433:1433"       # esposto per accesso locale con SSMS / Azure Data Studio
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - manga_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "127.0.0.1,1433",
+             "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}",
+             "-Q", "SELECT 1", "-No"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ─── Backend C# ASP.NET Core ─────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./MangaScanlationStudio
+      dockerfile: MangaScanlationStudio/Dockerfile
+    container_name: manga_backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5153
+
+      # Database
+      ConnectionStrings__DefaultConnection: >-
+        Server=sqlserver,1433;Database=MangaScanlation;
+        User Id=sa;Password=${MSSQL_SA_PASSWORD};
+        TrustServerCertificate=True;MultipleActiveResultSets=true
+
+      # JWT
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
+      Jwt__AccessTokenExpirationMinutes: "30"
+
+      # DeepL
+      DeepL__ApiKey: ${DEEPL_API_KEY}
+
+      # SMTP
+      Smtp__Host: smtp.gmail.com
+      Smtp__Port: "587"
+      Smtp__User: ${SMTP_USER}
+      Smtp__Pass: ${SMTP_PASS}
+      Smtp__From: ${SMTP_USER}
+
+      # MangaDex
+      MangaDex__BaseUrl: https://api.mangadex.org
+
+      # MangaFire — usa il nome del servizio Docker come host
+      MangaFireService__BaseUrl: http://mangafire:8002
+
+      # Storage — percorso assoluto dentro il container
+      Storage__BasePath: /app/wwwroot/uploads
+
+      # CORS — il frontend passa da nginx sulla porta 80/443
+      Frontend__AllowedOrigins__0: http://localhost
+      Frontend__AllowedOrigins__1: ${JWT_ISSUER}
+
+      # Pipeline Python (OCR/cleaning) — configura se usi Python sul server
+      Pipeline__ScriptsPath: /app/PythonScripts
+      Pipeline__PythonExe: python3
+
+    volumes:
+      - uploads_data:/app/wwwroot/uploads   # immagini persistenti
+    ports:
+      - "5153:5153"     # esposto per debug; in produzione può essere rimosso
+    networks:
+      - manga_net
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      mangafire:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─── Python Microservice (MangaFire scraper) ─────────────────────────────────
+  mangafire:
+    build:
+      context: ../../.local/bin/mangafire_service
+      dockerfile: Dockerfile
+    container_name: manga_mangafire
+    environment:
+      SERVICE_PORT: "8002"
+      BROWSER_HEADLESS: "true"
+      STORAGE_BASE_PATH: /app/wwwroot/uploads   # stesso path del backend
+      MAX_RETRIES: "3"
+      REQUEST_DELAY_MS: "500"
+      CF_CHALLENGE_TIMEOUT: "30"
+    volumes:
+      - uploads_data:/app/wwwroot/uploads   # volume condiviso con backend
+    ports:
+      - "8002:8002"     # esposto per debug; in produzione può essere rimosso
+    networks:
+      - manga_net
+    restart: unless-stopped
+    # Il self-test al boot richiede tempo (avvio Chrome + ricerca)
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s   # Chrome + Cloudflare challenge possono richiedere ~60s
+
+  # ─── Frontend Next.js ────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./manga-scan-frontend
+      dockerfile: Dockerfile
+      args:
+        # Baked nel JS bundle al momento del build
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    container_name: manga_frontend
+    environment:
+      NODE_ENV: production
+    networks:
+      - manga_net
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ─── Nginx Reverse Proxy ─────────────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: manga_nginx
+    ports:
+      - "80:80"
+      # Per HTTPS aggiungi: - "443:443"
+      # e monta i certificati Let's Encrypt in /etc/nginx/ssl/
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - manga_net
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+# ─── Volumi ───────────────────────────────────────────────────────────────────
+volumes:
+  sqlserver_data:   # dati SQL Server
+  uploads_data:     # immagini (cover, panel, raws) — condiviso tra backend e mangafire
+
+# ─── Rete interna ─────────────────────────────────────────────────────────────
+networks:
+  manga_net:
+    driver: bridge
